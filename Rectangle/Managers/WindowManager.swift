@@ -84,6 +84,11 @@ class WindowManager {
             return
         }
 
+        if parameters.action == .restoreLast {
+            handedOff = restoreLast(windowElement, windowId: windowId, parameters: parameters)
+            return
+        }
+
         guard let move = planMove(windowElement, windowId: windowId, parameters: parameters),
               !finishIfAlreadyAchieved(move)
         else { return }
@@ -245,6 +250,10 @@ class WindowManager {
             }
         }
 
+        if updateRestoreRect, let windowId {
+            windowHistory.recordPreviousRect(currentWindowRect, for: windowId)
+        }
+
         return lastRectangleAction
     }
 
@@ -286,17 +295,48 @@ class WindowManager {
         }
         var handedOff = false
         if let restoreRect = windowHistory.restoreRects[windowId] {
-            let currentExecutionID = nextExecutionID()
-            handedOff = true
-            let animation = WindowMoveAnimation.forRestore(to: restoreRect, of: windowElement, source: parameters.source)
-            place(windowElement, animation: animation, cancellation: parameters.cancellation) { [weak self] animatedFrame in
-                defer { parameters.completion?() }
-                guard let self, self.isCurrent(currentExecutionID), animatedFrame == nil else { return }
-                windowElement.setFrame(restoreRect)
-            }
+            // Remembered so that Restore Last can undo this restore.
+            windowHistory.recordPreviousRect(currentFrame(of: windowElement), for: windowId)
+            handedOff = place(restoring: windowElement, to: restoreRect, parameters: parameters)
         }
         windowHistory.lastRectangleActions.removeValue(forKey: windowId)
         return handedOff
+    }
+
+    /// Returns the window to the frame it had before this app's latest action that moved it.
+    /// Each run steps one action further back.
+    /// - Returns: Whether a deferred restore took over calling the completion
+    private func restoreLast(_ windowElement: AccessibilityElement, windowId: CGWindowID?,
+                             parameters: ExecutionParameters) -> Bool {
+        guard let windowId else {
+            reject(parameters)
+            return false
+        }
+        guard let previousRect = windowHistory.popPreviousRect(for: windowId,
+                                                               currentRect: currentFrame(of: windowElement)) else {
+            reject(parameters, reason: "No previous position to restore")
+            return false
+        }
+        windowHistory.lastRectangleActions.removeValue(forKey: windowId)
+        return place(restoring: windowElement, to: previousRect, parameters: parameters)
+    }
+
+    /// The window's logical frame in AX coordinates: a pending animation's destination, or its frame.
+    private func currentFrame(of windowElement: AccessibilityElement) -> CGRect {
+        windowAnimator.destination(for: windowElement) ?? windowElement.frame
+    }
+
+    /// - Returns: Whether a deferred placement took over calling the completion
+    private func place(restoring windowElement: AccessibilityElement, to frame: CGRect,
+                       parameters: ExecutionParameters) -> Bool {
+        let currentExecutionID = nextExecutionID()
+        let animation = WindowMoveAnimation.forRestore(to: frame, of: windowElement, source: parameters.source)
+        place(windowElement, animation: animation, cancellation: parameters.cancellation) { [weak self] animatedFrame in
+            defer { parameters.completion?() }
+            guard let self, self.isCurrent(currentExecutionID), animatedFrame == nil else { return }
+            windowElement.setFrame(frame)
+        }
+        return true
     }
 
     // MARK: - Placement

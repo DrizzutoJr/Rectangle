@@ -61,7 +61,7 @@ final class SnappedWindowFitProvider: WindowManagerDelegateProvider {
             return
         }
         let anchor = session().take()
-        if parameters.action == .restore {
+        if parameters.action == .restore || parameters.action == .restoreLast {
             resetOrder = commandOrder
             staged = nil
             return

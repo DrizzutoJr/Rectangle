@@ -16,6 +16,7 @@ final class CooperativeResizeExecutionTests: XCTestCase {
     private var savedDefaults: [(Default, CodableDefault)] = []
     private var savedRestoreRects: [CGWindowID: CGRect] = [:]
     private var savedActions: [CGWindowID: RectangleAction] = [:]
+    private var savedPreviousRects: [CGWindowID: [CGRect]] = [:]
     private var savedLogging = false
 
     private let focusedId: CGWindowID = 610_001
@@ -53,9 +54,11 @@ final class CooperativeResizeExecutionTests: XCTestCase {
         settings.forEach { $0.0.load(from: $0.1) }
         savedRestoreRects = AppDelegate.windowHistory.restoreRects
         savedActions = AppDelegate.windowHistory.lastRectangleActions
+        savedPreviousRects = AppDelegate.windowHistory.previousRects
         for id in [focusedId, neighborId, stackedId] {
             AppDelegate.windowHistory.restoreRects.removeValue(forKey: id)
             AppDelegate.windowHistory.lastRectangleActions.removeValue(forKey: id)
+            AppDelegate.windowHistory.previousRects.removeValue(forKey: id)
         }
         ActiveSideSplitRatios.shared.resetAll()
         savedLogging = Logger.logging
@@ -67,6 +70,7 @@ final class CooperativeResizeExecutionTests: XCTestCase {
         savedDefaults.forEach { $0.0.load(from: $0.1) }
         AppDelegate.windowHistory.restoreRects = savedRestoreRects
         AppDelegate.windowHistory.lastRectangleActions = savedActions
+        AppDelegate.windowHistory.previousRects = savedPreviousRects
         ActiveSideSplitRatios.shared.resetAll()
         Logger.logging = savedLogging
         super.tearDown()
@@ -521,6 +525,112 @@ final class CooperativeResizeExecutionTests: XCTestCase {
         var completions = 0
 
         execute(.restore, on: focused, among: [focused]) { completions += 1 }
+
+        XCTAssertEqual(completions, 1)
+        XCTAssertEqual(writes, [])
+    }
+
+    // MARK: - Restore Last
+
+    func testRestoreLastReturnsToTheFrameBeforeTheLatestAction() {
+        let focused = window(focusedId, CGRect(x: 100, y: 100, width: 400, height: 300))
+        execute(.leftHalf, on: focused, among: [focused])
+        let afterLeftHalf = focused.frame
+        execute(.maximize, on: focused, among: [focused])
+        XCTAssertNotEqual(focused.frame, afterLeftHalf)
+
+        execute(.restoreLast, on: focused, among: [focused])
+
+        XCTAssertEqual(focused.frame, afterLeftHalf)
+        XCTAssertNil(history(of: focused))
+    }
+
+    func testRestoreLastStepsBackOneActionPerPressThenStops() {
+        let focused = window(focusedId, CGRect(x: 100, y: 100, width: 400, height: 300))
+        let start = focused.frame
+        execute(.leftHalf, on: focused, among: [focused])
+        let afterLeftHalf = focused.frame
+        execute(.maximize, on: focused, among: [focused])
+
+        execute(.restoreLast, on: focused, among: [focused])
+        XCTAssertEqual(focused.frame, afterLeftHalf)
+        execute(.restoreLast, on: focused, among: [focused])
+        XCTAssertEqual(focused.frame, start)
+
+        let writesBefore = focused.writeCount
+        execute(.restoreLast, on: focused, among: [focused])
+        XCTAssertEqual(focused.frame, start)
+        XCTAssertEqual(focused.writeCount, writesBefore)
+    }
+
+    func testRestoreLastUndoesRestore() {
+        let focused = window(focusedId, CGRect(x: 100, y: 100, width: 400, height: 300))
+        let start = focused.frame
+        execute(.leftHalf, on: focused, among: [focused])
+        let afterLeftHalf = focused.frame
+
+        execute(.restore, on: focused, among: [focused])
+        XCTAssertEqual(focused.frame, start)
+        execute(.restoreLast, on: focused, among: [focused])
+
+        XCTAssertEqual(focused.frame, afterLeftHalf)
+    }
+
+    func testRestoreLastSkipsFramesTheWindowAlreadyHas() {
+        let focused = window(focusedId, CGRect(x: 100, y: 100, width: 400, height: 300))
+        let start = focused.frame
+        execute(.maximize, on: focused, among: [focused])
+        let afterMaximize = focused.frame
+        // Already at its target: the current frame is remembered, but there is nowhere new to go back to.
+        execute(.maximize, on: focused, among: [focused])
+        XCTAssertEqual(focused.frame, afterMaximize)
+
+        execute(.restoreLast, on: focused, among: [focused])
+
+        XCTAssertEqual(focused.frame, start)
+    }
+
+    func testRestoreLastKeepsEachWindowsHistorySeparate() {
+        let first = window(focusedId, CGRect(x: 100, y: 100, width: 400, height: 300))
+        let second = window(neighborId, CGRect(x: 700, y: 500, width: 300, height: 200))
+        let secondStart = second.frame
+        execute(.leftHalf, on: first, among: [first])
+        let firstAfterLeftHalf = first.frame
+        execute(.rightHalf, on: second, among: [second])
+        execute(.maximize, on: first, among: [first])
+
+        execute(.restoreLast, on: first, among: [first])
+        XCTAssertEqual(first.frame, firstAfterLeftHalf)
+
+        execute(.restoreLast, on: second, among: [second])
+        XCTAssertEqual(second.frame, secondStart)
+    }
+
+    func testCompletionFiresOnceWhenRestoringLast() {
+        let focused = window(focusedId, CGRect(x: 100, y: 100, width: 400, height: 300))
+        execute(.leftHalf, on: focused, among: [focused])
+        var completions = 0
+
+        execute(.restoreLast, on: focused, among: [focused]) { completions += 1 }
+
+        XCTAssertEqual(completions, 1)
+    }
+
+    func testCompletionFiresOnceWhenThereIsNothingToRestoreLast() {
+        let focused = window(focusedId, CGRect(x: 100, y: 100, width: 400, height: 300))
+        var completions = 0
+
+        execute(.restoreLast, on: focused, among: [focused]) { completions += 1 }
+
+        XCTAssertEqual(completions, 1)
+        XCTAssertEqual(writes, [])
+    }
+
+    func testCompletionFiresOnceWhenRestoringLastOfWindowWithoutAnId() {
+        let focused = window(nil, CGRect(x: 100, y: 100, width: 400, height: 300))
+        var completions = 0
+
+        execute(.restoreLast, on: focused, among: [focused]) { completions += 1 }
 
         XCTAssertEqual(completions, 1)
         XCTAssertEqual(writes, [])

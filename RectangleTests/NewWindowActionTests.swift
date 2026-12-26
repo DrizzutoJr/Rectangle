@@ -22,7 +22,7 @@ final class NewWindowActionPolicyTests: XCTestCase {
 
     func testActionsThatArrangeOtherWindowsOrMoveDisplaysAreNotAccepted() {
         for name in ["tile-all", "cascade-all", "cascade-active-app", "tileRows", "reverse-all",
-                     "cycle-stacked-windows", "left-todo", "restore",
+                     "cycle-stacked-windows", "left-todo", "restore", "restore-last",
                      "next-display", "previous-display", "display-two"] {
             XCTAssertNil(NewWindowActionPolicy.action(named: name), name)
         }
