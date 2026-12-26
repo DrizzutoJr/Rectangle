@@ -35321,6 +35321,9 @@
         }
       }
     },
+    "Restore Last" : {
+
+    },
     "Restore window size when unsnapped" : {
       "localizations" : {
         "ar" : {

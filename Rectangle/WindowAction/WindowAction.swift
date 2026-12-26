@@ -154,7 +154,8 @@ enum WindowAction: Int, Codable {
          fourthVerticalSixth = 144,
          fifthVerticalSixth = 145,
          lastVerticalSixth = 146,
-         stackAll = 147
+         stackAll = 147,
+         restoreLast = 148
 
     // Order matters here - it's used in the menu
     static let active = [leftHalf, rightHalf, centerHalf, topHalf, bottomHalf,
@@ -162,7 +163,7 @@ enum WindowAction: Int, Codable {
                          firstThird, centerThird, lastThird, firstTwoThirds, centerTwoThirds, lastTwoThirds,
                          topVerticalThird, middleVerticalThird, bottomVerticalThird, topVerticalTwoThirds, bottomVerticalTwoThirds,
                          maximize, almostMaximize, maximizeHeight, larger, smaller, largerWidth, smallerWidth, largerHeight, smallerHeight,
-                         center, centerProminently, restore,
+                         center, centerProminently, restore, restoreLast,
                          nextDisplay, previousDisplay,
                          moveLeft, moveRight, moveUp, moveDown,
                          firstFourth, secondFourth, thirdFourth, lastFourth, firstThreeFourths, centerThreeFourths, lastThreeFourths,
@@ -256,6 +257,7 @@ enum WindowAction: Int, Codable {
         case .topLeft: return "topLeft"
         case .topRight: return "topRight"
         case .restore: return "restore"
+        case .restoreLast: return "restoreLast"
         case .firstThird: return "firstThird"
         case .firstTwoThirds: return "firstTwoThirds"
         case .centerThird: return "centerThird"
@@ -447,6 +449,8 @@ enum WindowAction: Int, Codable {
             String(localized: "Top Right")
         case .restore:
             String(localized: "Restore")
+        case .restoreLast:
+            String(localized: "Restore Last")
         case .firstThird:
             String(localized: "First Third")
         case .firstTwoThirds:
@@ -689,7 +693,7 @@ enum WindowAction: Int, Codable {
     
     var isDragSnappable: Bool {
         switch self {
-        case .restore, .previousDisplay, .nextDisplay, .moveUp, .moveDown, .moveLeft, .moveRight, .specified, .reverseAll, .tileAll, .tileRows, .tileColumns, .cascadeAll, .larger, .smaller, .largerWidth, .smallerWidth, .cascadeActiveApp, .tileActiveApp,
+        case .restore, .restoreLast, .previousDisplay, .nextDisplay, .moveUp, .moveDown, .moveLeft, .moveRight, .specified, .reverseAll, .tileAll, .tileRows, .tileColumns, .cascadeAll, .larger, .smaller, .largerWidth, .smallerWidth, .cascadeActiveApp, .tileActiveApp,
             .cycleStackedWindows, .cycleStackedWindowsBackward, .stackAll,
             .firstVerticalEighth, .secondVerticalEighth, .thirdVerticalEighth, .fourthVerticalEighth,
             .fifthVerticalEighth, .sixthVerticalEighth, .seventhVerticalEighth, .lastVerticalEighth,
@@ -781,7 +785,7 @@ enum WindowAction: Int, Codable {
         case .bottomRight: return NSImage(imageLiteralResourceName: "bottomRightTemplate")
         case .topLeft: return NSImage(imageLiteralResourceName: "topLeftTemplate")
         case .topRight: return NSImage(imageLiteralResourceName: "topRightTemplate")
-        case .restore: return NSImage(imageLiteralResourceName: "restoreTemplate")
+        case .restore, .restoreLast: return NSImage(imageLiteralResourceName: "restoreTemplate")
         case .firstThird: return NSImage(imageLiteralResourceName: "firstThirdTemplate")
         case .firstTwoThirds: return NSImage(imageLiteralResourceName: "firstTwoThirdsTemplate")
         case .centerThird: return NSImage(imageLiteralResourceName: "centerThirdTemplate")
@@ -957,7 +961,7 @@ enum WindowAction: Int, Codable {
             return Defaults.applyGapsToMaximize.userDisabled ? .none : .both;
         case .maximizeHeight:
             return Defaults.applyGapsToMaximizeHeight.userDisabled ? .none : .vertical;
-        case .almostMaximize, .previousDisplay, .nextDisplay, .larger, .smaller, .largerWidth, .smallerWidth, .largerHeight, .smallerHeight, .center, .centerProminently, .restore, .specified, .reverseAll, .tileAll, .tileRows, .tileColumns, .cascadeAll, .cascadeActiveApp, .tileActiveApp,
+        case .almostMaximize, .previousDisplay, .nextDisplay, .larger, .smaller, .largerWidth, .smallerWidth, .largerHeight, .smallerHeight, .center, .centerProminently, .restore, .restoreLast, .specified, .reverseAll, .tileAll, .tileRows, .tileColumns, .cascadeAll, .cascadeActiveApp, .tileActiveApp,
              .cycleStackedWindows, .cycleStackedWindowsBackward, .stackAll,
              .displayOne, .displayTwo, .displayThree, .displayFour, .displayFive,
              .displaySix, .displaySeven, .displayEight, .displayNine:
@@ -970,7 +974,7 @@ enum WindowAction: Int, Codable {
         case .maximize, .almostMaximize, .maximizeHeight,
              .larger, .smaller, .largerWidth, .smallerWidth, .largerHeight, .smallerHeight,
              .center, .centerProminently,
-             .restore,
+             .restore, .restoreLast,
              .nextDisplay, .previousDisplay,
              .displayOne, .displayTwo, .displayThree, .displayFour, .displayFive,
              .displaySix, .displaySeven, .displayEight, .displayNine,
